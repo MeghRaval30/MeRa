@@ -389,7 +389,7 @@ InterpretResult run() {
             }
             case OP_GET_PROPERTY: {
                 if (IS_VECTOR(peek(0))) {
-                    Vector3 v = AS_VECTOR(peek(0));
+                    MeraVector3 v = AS_VECTOR(peek(0));
                     ObjString* name = READ_STRING();
                     if (name->length == 1) {
                         char c = name->chars[0];

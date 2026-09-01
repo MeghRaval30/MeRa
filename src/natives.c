@@ -12,6 +12,10 @@
 #include "value.h"
 #include "vm.h"
 
+#ifdef MERA_WITH_GRAPHICS
+#include "graphics_natives.h"
+#endif
+
 
 // Helper Macros for Argument Validation
 
@@ -198,7 +202,7 @@ static Value integrateNative(int argCount, Value* args) {
 
 // Registration
 
-static void defineNative(const char* name, NativeFn function) {
+void defineNative(const char* name, NativeFn function) {
     // 1. Wrap the C function in an ObjNative
     // 2. Wrap that Object in a Value
     // 3. Push to stack (for GC safety)
@@ -231,4 +235,10 @@ void defineAllNatives() {
     
     // Calculus
     defineNative("integrate", integrateNative);
+
+#ifdef MERA_WITH_GRAPHICS
+    // Raylib-backed window/drawing/input bindings. Only compiled in when
+    // built with `make GRAPHICS=1` -- see graphics_natives.c.
+    defineGraphicsNatives();
+#endif
 }

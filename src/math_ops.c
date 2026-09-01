@@ -51,19 +51,19 @@ Value complexNegate(Value a) {
 // Vector3
 
 Value vectorAdd(Value a, Value b) {
-    Vector3 v1 = AS_VECTOR(a);
-    Vector3 v2 = AS_VECTOR(b);
+    MeraVector3 v1 = AS_VECTOR(a);
+    MeraVector3 v2 = AS_VECTOR(b);
     return VECTOR_VAL(v1.x + v2.x, v1.y + v2.y, v1.z + v2.z);
 }
 
 Value vectorSub(Value a, Value b) {
-    Vector3 v1 = AS_VECTOR(a);
-    Vector3 v2 = AS_VECTOR(b);
+    MeraVector3 v1 = AS_VECTOR(a);
+    MeraVector3 v2 = AS_VECTOR(b);
     return VECTOR_VAL(v1.x - v2.x, v1.y - v2.y, v1.z - v2.z);
 }
 
 Value vectorScale(Value vec, double scalar) {
-    Vector3 v = AS_VECTOR(vec);
+    MeraVector3 v = AS_VECTOR(vec);
     // Cast to float to maintain struct compactness
     float s = (float)scalar; 
     return VECTOR_VAL(v.x * s, v.y * s, v.z * s);
@@ -71,13 +71,13 @@ Value vectorScale(Value vec, double scalar) {
 
 Value vectorDiv(Value vec, double scalar) {
     if (scalar == 0) return NIL_VAL; // Safety check
-    Vector3 v = AS_VECTOR(vec);
+    MeraVector3 v = AS_VECTOR(vec);
     float s = (float)scalar;
     return VECTOR_VAL(v.x / s, v.y / s, v.z / s);
 }
 
 Value vectorNegate(Value a) {
-    Vector3 v = AS_VECTOR(a);
+    MeraVector3 v = AS_VECTOR(a);
     return VECTOR_VAL(-v.x, -v.y, -v.z);
 }
 
@@ -85,7 +85,7 @@ Value vectorNegate(Value a) {
 // Advanced Vector Math (Used by Native Functions)
 
 double vectorMagnitude(Value v) {
-    Vector3 vec = AS_VECTOR(v);
+    MeraVector3 vec = AS_VECTOR(v);
     return sqrt((vec.x * vec.x) + (vec.y * vec.y) + (vec.z * vec.z));
 }
 
@@ -96,14 +96,14 @@ Value vectorNormalize(Value v) {
 }
 
 double vectorDot(Value a, Value b) {
-    Vector3 v1 = AS_VECTOR(a);
-    Vector3 v2 = AS_VECTOR(b);
+    MeraVector3 v1 = AS_VECTOR(a);
+    MeraVector3 v2 = AS_VECTOR(b);
     return (v1.x * v2.x) + (v1.y * v2.y) + (v1.z * v2.z);
 }
 
 Value vectorCross(Value a, Value b) {
-    Vector3 v1 = AS_VECTOR(a);
-    Vector3 v2 = AS_VECTOR(b);
+    MeraVector3 v1 = AS_VECTOR(a);
+    MeraVector3 v2 = AS_VECTOR(b);
     
     float x = (v1.y * v2.z) - (v1.z * v2.y);
     float y = (v1.z * v2.x) - (v1.x * v2.z);

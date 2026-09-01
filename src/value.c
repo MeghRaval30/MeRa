@@ -51,7 +51,7 @@ void printValue(Value value) {
             break;
         }
         case VAL_VECTOR3: {
-            Vector3 v = AS_VECTOR(value);
+            MeraVector3 v = AS_VECTOR(value);
             // Prints: [1.0, 2.0, 3.0]
             printf("[%g, %g, %g]", v.x, v.y, v.z);
             break;
@@ -77,8 +77,8 @@ bool valuesEqual(Value a, Value b) {
         }
         
         case VAL_VECTOR3: {
-            Vector3 va = AS_VECTOR(a);
-            Vector3 vb = AS_VECTOR(b);
+            MeraVector3 va = AS_VECTOR(a);
+            MeraVector3 vb = AS_VECTOR(b);
             return va.x == vb.x && va.y == vb.y && va.z == vb.z;
         }
         

@@ -1,0 +1,31 @@
+// Minimal demo of the Raylib-backed graphics natives (src/graphics_natives.c).
+// Build with graphics support and run this file:
+//   make GRAPHICS=1
+//   ./mera examples/graphics_demo.mera
+//
+// WASD / arrow keys move the square. Close the window or press Esc to quit.
+
+initWindow(800, 450, "MeRa - Graphics Demo");
+setTargetFPS(60);
+
+var x = 400;
+var y = 225;
+var speed = 250;
+
+while (!windowShouldClose()) {
+    var dt = getFrameTime();
+
+    if (isKeyDown(KEY_RIGHT) or isKeyDown(KEY_D)) x = x + speed * dt;
+    if (isKeyDown(KEY_LEFT) or isKeyDown(KEY_A)) x = x - speed * dt;
+    if (isKeyDown(KEY_DOWN) or isKeyDown(KEY_S)) y = y + speed * dt;
+    if (isKeyDown(KEY_UP) or isKeyDown(KEY_W)) y = y - speed * dt;
+
+    beginDrawing();
+    clearBackground(COLOR_WHITE);
+    drawRectangle(x - 25, y - 25, 50, 50, COLOR_BLUE);
+    drawText("Move me with WASD / arrow keys", 10, 10, 20, COLOR_BLACK);
+    drawFPS(700, 10);
+    endDrawing();
+}
+
+closeWindow();

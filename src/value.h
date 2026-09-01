@@ -27,11 +27,15 @@ typedef struct {
     float imag;
 } Complex;
 
+// Named MeraVector3 (not Vector3) to avoid a typedef collision with
+// raylib.h's identically-shaped Vector3 when graphics_natives.c includes
+// both -- C treats two anonymous structs as distinct types even when their
+// layout matches exactly.
 typedef struct {
     float x;
     float y;
     float z;
-} Vector3;
+} MeraVector3;
 
 
 
@@ -43,7 +47,7 @@ typedef struct {
         double number;
         void* obj;       // Pointers are 64-bit (8 bytes)
         Complex complex; // 2x 32-bit floats (8 bytes)
-        Vector3 vec3;    // 3x 32-bit floats (12 bytes)
+        MeraVector3 vec3; // 3x 32-bit floats (12 bytes)
     } as;
 } Value;
 
@@ -84,7 +88,7 @@ typedef struct {
     ((Value){VAL_COMPLEX, {.complex = (Complex){.real = r, .imag = i}}})
 
 #define VECTOR_VAL(vx, vy, vz) \
-    ((Value){VAL_VECTOR3, {.vec3 = (Vector3){.x = vx, .y = vy, .z = vz}}})
+    ((Value){VAL_VECTOR3, {.vec3 = (MeraVector3){.x = vx, .y = vy, .z = vz}}})
 
 // ----------------------------------------------------------------------------
 // Value Array (Bytecode Constant Pool)
