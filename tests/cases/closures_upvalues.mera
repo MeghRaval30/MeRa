@@ -1,0 +1,20 @@
+// Regression test for the missing OP_GET_UPVALUE/OP_SET_UPVALUE handlers.
+// A closure must be able to read AND write a variable captured from an
+// enclosing function across multiple calls.
+fun makeCounter() {
+    var count = 0;
+    fun increment() {
+        count = count + 1;
+        return count;
+    }
+    return increment;
+}
+
+var counter = makeCounter();
+print counter();
+print counter();
+print counter();
+
+var counter2 = makeCounter();
+print counter2();
+print counter();

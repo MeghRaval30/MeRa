@@ -1,0 +1,10 @@
+// Regression test for integrate()'s callback-into-interpreted-code path
+// (natives.c: callLoxFunction). Simpson's rule is exact for polynomials of
+// degree <= 3, so integral of x^2 from 0 to 10 should equal 1000/3 to
+// double precision.
+fun square(x) {
+    return x * x;
+}
+
+var area = integrate(square, 0, 10, 100);
+print area;

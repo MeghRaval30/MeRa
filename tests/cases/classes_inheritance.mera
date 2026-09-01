@@ -1,0 +1,19 @@
+// Baseline coverage for classes, init, single inheritance, and super calls.
+class Animal {
+    init(name) {
+        this.name = name;
+    }
+    speak() {
+        print this.name + " makes a sound.";
+    }
+}
+
+class Dog < Animal {
+    speak() {
+        super.speak();
+        print this.name + " barks.";
+    }
+}
+
+var d = Dog("Rex");
+d.speak();

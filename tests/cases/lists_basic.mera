@@ -1,0 +1,11 @@
+// Baseline coverage for list literals and subscript get/set.
+var items = [1, 2, 3];
+print items;
+print items[0];
+print items[2];
+
+items[1] = 99;
+print items;
+
+var nested = [vec3(1, 1, 1), "hi", true];
+print nested;

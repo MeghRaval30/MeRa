@@ -1,0 +1,24 @@
+// Regression test: OP_GREATER/OP_LESS used to route through __add__ instead
+// of dedicated comparison methods, so comparing instances silently called
+// the wrong overload. __gt__/__lt__ must be invoked instead, and >=/<=
+// (compiled as the negation of the opposite comparison) must follow.
+class Box {
+    init(val) {
+        this.val = val;
+    }
+    __gt__(other) {
+        return this.val > other.val;
+    }
+    __lt__(other) {
+        return this.val < other.val;
+    }
+}
+
+var a = Box(5);
+var b = Box(10);
+
+print a < b;
+print a > b;
+print a <= b;
+print b >= a;
+print a == a;

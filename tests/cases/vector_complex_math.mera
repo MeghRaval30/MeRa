@@ -1,0 +1,13 @@
+// Baseline coverage for the stack-native math value types (Vector3, Complex).
+var pos = vec3(1, 2, 3);
+var vel = vec3(1, 1, 1);
+print pos + vel;
+print pos - vel;
+print pos * 2;
+print dot(pos, vel);
+print cross(vec3(1, 0, 0), vec3(0, 1, 0));
+
+var z1 = lex(2, 4);
+var z2 = lex(1, 1);
+print z1 + z2;
+print z1 * z2;
