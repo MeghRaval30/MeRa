@@ -20,7 +20,9 @@ Scientific Standard Library- Built-in support for numerical integration(Simpson'
 
 Full OOP- Classes, Single Inheritance, Mixins ready architecture.
 
-Portable C99- Written in clean, dependency-free C99 (linking only -lm).
+Portable C99- Written in clean, dependency-free C99 (linking only -lm). This is the default build; optional 2D graphics support (below) is opt-in and does not affect it.
+
+2D Graphics (opt-in)- Hand-written native bindings to Raylib for windows, drawing, and input. Build with `make GRAPHICS=1`; the default build stays dependency-free.
 
 
 Syntax & Examples
@@ -80,6 +82,54 @@ var m2 = Matrix(20);
 print (m1 + m2).val; // 30
 
 
+4. 2D Graphics (opt-in, requires `make GRAPHICS=1`)
+
+Hand-written bindings to Raylib -- window, drawing, and input, following the
+same native-function pattern as everything else in the language.
+
+code
+
+initWindow(800, 450, "MeRa");
+setTargetFPS(60);
+
+while (!windowShouldClose()) {
+    beginDrawing();
+    clearBackground(COLOR_WHITE);
+    drawRectangle(350, 200, 50, 50, COLOR_BLUE);
+    endDrawing();
+}
+
+closeWindow();
+
+See examples/graphics_demo.mera for a runnable version with keyboard input.
+
+
+ Building & Testing
+
+Default build (dependency-free, matches the "Portable C99" claim above):
+
+code
+
+make
+./mera path/to/script.mera
+
+With 2D graphics support (requires a Raylib mingw-w64 build; see
+`RAYLIB_DIR` in the Makefile):
+
+code
+
+make GRAPHICS=1
+./mera examples/graphics_demo.mera
+
+Regression tests (tests/run_tests.sh runs every case in tests/cases against
+the built interpreter and diffs against tests/expected):
+
+code
+
+make
+bash tests/run_tests.sh
+
+
  Architecture & Internals
 
 For developers interested in contributing, MeRa is built on a Bytecode Virtual Machine.
@@ -97,11 +147,11 @@ typedef struct {
         double number;
         void* obj;       // Heap pointer
         Complex complex; // 2x 32-bit floats (Inline)
-        Vector3 vec3;    // 3x 32-bit floats (Inline)
+        MeraVector3 vec3; // 3x 32-bit floats (Inline)
     } as;
 } Value;
 
-By embedding Vector3 directly in the union, array access and arithmetic avoid pointer indirection entirely.
+By embedding MeraVector3 directly in the union, array access and arithmetic avoid pointer indirection entirely. (Named MeraVector3 rather than Vector3 to avoid clashing with Raylib's own Vector3 type in the optional graphics build -- see CHANGELOG.md.)
 
 The Pipeline
 
@@ -117,15 +167,15 @@ Future Plans
 
 We are looking for contributors to help take MeRa to the next level. Current priorities:
 
-Native Arrays/Lists: Implement ObjList for holding collections of data.
-
-Raylib Integration: Bind C graphics functions to allow MeRa to open windows and render 3D geometry.
+3D Graphics: 2D Raylib bindings exist (window, drawing, input, behind `make GRAPHICS=1`) -- 3D rendering is still open. New bindings are added by hand in src/graphics_natives.c, the same pattern as every other native function.
 
 Module System: Implement import to load code from multiple files.
 
 File I/O: Native functions to read/write files.
 
 FFI: A formalized system for binding C libraries dynamically.
+
+Double-precision math types: Vector3/Complex currently use 32-bit floats for cache density (good for games). Scientific use cases may want a double-precision path -- open design question, not yet decided.
 
 
 
@@ -145,3 +195,11 @@ src/memory.c: Garbage Collector.
 src/math_ops.c: Pure C implementations of vector/complex math.
 
 src/natives.c: Bridge between MeRa and C functions.
+
+src/graphics_natives.c: Raylib-backed window/drawing/input bindings (opt-in, `make GRAPHICS=1`).
+
+tests/: Regression suite -- `.mera` cases, expected output, and run_tests.sh.
+
+examples/: Runnable sample scripts, including the graphics demo.
+
+CHANGELOG.md: Notable changes by session/date.
