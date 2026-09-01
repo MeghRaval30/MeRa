@@ -129,50 +129,35 @@ static Value crossNative(int argCount, Value* args) {
 // ----------------------------------------------------------------------------
 
 /**
- * Helper to execute a Lox function from C.
- * This effectively pauses the current native function, runs the VM for the 
- * passed function, and gets the result.
+ * Executes a MeRa function from C, blocking until it returns.
+ * Used by integrate() to call back into interpreted code for each sample point.
+ *
+ * callValue() and run() can both fail (wrong arity, runtime error inside the
+ * callback, stack overflow, etc). Neither failure is recoverable from here:
+ * callValue() already reset the VM stack via runtimeError(), and continuing
+ * to call run() afterwards would index CallFrame data that no longer
+ * corresponds to a live call. So we exit instead of returning a bogus number.
  */
 static double callLoxFunction(Value callee, double x) {
-    // 1. Push the function and the argument onto the stack
     push(callee);
     push(NUMBER_VAL(x));
-    
-    // 2. Call the function (creates a new CallFrame)
-    // We assume the function takes 1 argument.
-    // Note: callValue is defined in vm.c. We need to expose it or similar logic.
-    // Since we are inside a native function, we are "inside" the VM.
-    // We need to be careful not to corrupt the stack of the current operation.
-    
-    // For this specific implementation to work cleanly, we rely on the VM's
-    // ability to handle nested execution or we assume 'callValue' sets up the frame
-    // and 'run' executes it. 
-    
-    // *Implementation Note:* In a production environment, this requires a 
-    // re-entrant VM. For this simplified version, we assume the VM's 'run' 
-    // loop handles the return value placement correctly on top of the stack.
-    
-    // Calls the function, setting up the frame
-    callValue(callee, 1); 
-    
-    // Execute the function until it returns.
-    // NOTE: This assumes we exposed a way to run a specific frame or that
-    // simply calling run() works recursively.
-    // To make this robust in `clox`, we usually need to separate `run` 
-    // or modify it to return when the frame depth decreases.
-    
-    // Run the interpreter loop for the called function
-    run(); 
-    
-    // The result is now on top of the stack
+
+    if (!callValue(callee, 1)) {
+        exit(70);
+    }
+
+    if (run() != INTERPRET_OK) {
+        exit(70);
+    }
+
     Value result = pop();
-    
     if (IS_NUMBER(result)) {
         return AS_NUMBER(result);
     }
-    return 0.0; // Error case
+
+    fprintf(stderr, "Runtime Error: integrate() callback must return a number.\n");
+    exit(70);
 }
-// *****************************VERY IMPORTANT***************************** This was not me it was AI who wrote it please don't blame me if anything goes wrong
 
 // integrate(func, a, b, n)
 // Uses Simpson's Rule to calculate definite integral.

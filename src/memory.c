@@ -261,6 +261,8 @@ static void markRoots() {
     markObject((Obj*)vm.subString);
     markObject((Obj*)vm.mulString);
     markObject((Obj*)vm.divString);
+    markObject((Obj*)vm.gtString);
+    markObject((Obj*)vm.ltString);
 }
 
 void collectGarbage() {

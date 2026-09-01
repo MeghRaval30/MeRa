@@ -33,6 +33,8 @@ typedef struct {
     ObjString* subString;
     ObjString* mulString;
     ObjString* divString;
+    ObjString* gtString;
+    ObjString* ltString;
     
     // Garbage Collector State
     ObjUpvalue* openUpvalues;

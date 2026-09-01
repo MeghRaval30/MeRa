@@ -75,6 +75,8 @@ void initVM() {
     vm.subString = copyString("__sub__", 7);
     vm.mulString = copyString("__mul__", 7);
     vm.divString = copyString("__div__", 7);
+    vm.gtString = copyString("__gt__", 6);
+    vm.ltString = copyString("__lt__", 6);
 
     defineAllNatives();
 }
@@ -88,6 +90,8 @@ void freeVM() {
     vm.subString = NULL;
     vm.mulString = NULL;
     vm.divString = NULL;
+    vm.gtString = NULL;
+    vm.ltString = NULL;
 
     freeObjects();
 }
@@ -373,6 +377,16 @@ InterpretResult run() {
                 }
                 break;
             }
+            case OP_GET_UPVALUE: {
+                uint8_t slot = READ_BYTE();
+                push(*frame->closure->upvalues[slot]->location);
+                break;
+            }
+            case OP_SET_UPVALUE: {
+                uint8_t slot = READ_BYTE();
+                *frame->closure->upvalues[slot]->location = peek(0);
+                break;
+            }
             case OP_GET_PROPERTY: {
                 if (IS_VECTOR(peek(0))) {
                     Vector3 v = AS_VECTOR(peek(0));
@@ -566,8 +580,8 @@ InterpretResult run() {
                 push(BOOL_VAL(valuesEqual(a, b)));
                 break;
             }
-            case OP_GREATER:  BINARY_OP(BOOL_VAL, >, vm.addString); break; 
-            case OP_LESS:     BINARY_OP(BOOL_VAL, <, vm.addString); break; 
+            case OP_GREATER:  BINARY_OP(BOOL_VAL, >, vm.gtString); break;
+            case OP_LESS:     BINARY_OP(BOOL_VAL, <, vm.ltString); break;
             
             case OP_ADD: {
                 Value b = peek(0);

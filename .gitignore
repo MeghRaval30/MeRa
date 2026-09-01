@@ -1,0 +1,7 @@
+# Build output
+build/
+
+# Local toolchains fetched for this environment (GCC/MinGW, Raylib prebuilt).
+# These are large (100s of MB) and environment-specific -- see ReadMe.md
+# for how to fetch your own instead of committing them.
+tools/
