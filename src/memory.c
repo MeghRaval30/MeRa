@@ -107,7 +107,10 @@ static void blackenObject(Obj* object) {
         case OBJ_CLASS: {
             ObjClass* klass = (ObjClass*)object;
             markObject((Obj*)klass->name);
-            markTable(klass->methods);
+            // methods can briefly be NULL: newClass() roots the class on
+            // the stack before allocating this table, but a GC can still
+            // land between that push and the table assignment.
+            if (klass->methods != NULL) markTable(klass->methods);
             break;
         }
         case OBJ_CLOSURE: {
@@ -127,7 +130,8 @@ static void blackenObject(Obj* object) {
         case OBJ_INSTANCE: {
             ObjInstance* instance = (ObjInstance*)object;
             markObject((Obj*)instance->klass);
-            markTable(instance->fields);
+            // Same brief-NULL window as OBJ_CLASS above -- see newInstance().
+            if (instance->fields != NULL) markTable(instance->fields);
             break;
         }
         case OBJ_LIST: { // <--- NEW: Trace list items
@@ -168,8 +172,10 @@ static void freeObject(Obj* object) {
             break;
         case OBJ_CLASS: {
             ObjClass* klass = (ObjClass*)object;
-            freeTable(klass->methods);
-            free(klass->methods); 
+            if (klass->methods != NULL) {
+                freeTable(klass->methods);
+                free(klass->methods);
+            }
             FREE(ObjClass, object);
             break;
         }
@@ -187,8 +193,10 @@ static void freeObject(Obj* object) {
         }
         case OBJ_INSTANCE: {
             ObjInstance* instance = (ObjInstance*)object;
-            freeTable(instance->fields);
-            free(instance->fields);
+            if (instance->fields != NULL) {
+                freeTable(instance->fields);
+                free(instance->fields);
+            }
             FREE(ObjInstance, object);
             break;
         }

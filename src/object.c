@@ -36,9 +36,20 @@ ObjBoundMethod* newBoundMethod(Value receiver, ObjClosure* method) {
 ObjClass* newClass(ObjString* name) {
     ObjClass* klass = ALLOCATE_OBJ(ObjClass, OBJ_CLASS);
     klass->name = name;
-    // We manually allocate the table struct
-    klass->methods = (Table*)reallocate(NULL, 0, sizeof(Table));
-    initTable(klass->methods);
+    klass->methods = NULL;
+
+    // klass is already registered in vm.objects (ALLOCATE_OBJ did that), but
+    // isn't reachable from any GC root yet -- it's not on the stack, not in
+    // a global, not referenced by anything. The allocation below can itself
+    // trigger a GC (reallocate() checks bytesAllocated before every grow),
+    // and an unreached-but-registered object gets swept as garbage. Push it
+    // onto the stack first so markRoots() sees it and it survives.
+    push(OBJ_VAL(klass));
+    Table* methods = (Table*)reallocate(NULL, 0, sizeof(Table));
+    initTable(methods);
+    klass->methods = methods;
+    pop();
+
     return klass;
 }
 
@@ -67,8 +78,16 @@ ObjFunction* newFunction() {
 ObjInstance* newInstance(ObjClass* klass) {
     ObjInstance* instance = ALLOCATE_OBJ(ObjInstance, OBJ_INSTANCE);
     instance->klass = klass;
-    instance->fields = (Table*)reallocate(NULL, 0, sizeof(Table));
-    initTable(instance->fields);
+    instance->fields = NULL;
+
+    // Same hazard as newClass() above: instance is GC-registered but not
+    // yet GC-reachable, and the allocation below can trigger a collection.
+    push(OBJ_VAL(instance));
+    Table* fields = (Table*)reallocate(NULL, 0, sizeof(Table));
+    initTable(fields);
+    instance->fields = fields;
+    pop();
+
     return instance;
 }
 
