@@ -41,12 +41,58 @@ static Value clockNative(int argCount, Value* args) {
     return NUMBER_VAL((double)clock() / CLOCKS_PER_SEC);
 }
 
+// random() -> [0, 1)
+static Value randomNative(int argCount, Value* args) {
+    (void)argCount; (void)args;
+    return NUMBER_VAL((double)rand() / ((double)RAND_MAX + 1.0));
+}
+
+// randomRange(lo, hi) -> [lo, hi)
+static Value randomRangeNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("randomRange", 2);
+    ASSERT_NUMBER("randomRange", args[0]);
+    ASSERT_NUMBER("randomRange", args[1]);
+    double lo = AS_NUMBER(args[0]);
+    double hi = AS_NUMBER(args[1]);
+    double t = (double)rand() / ((double)RAND_MAX + 1.0);
+    return NUMBER_VAL(lo + t * (hi - lo));
+}
+
 static Value printNative(int argCount, Value* args) {
     for (int i = 0; i < argCount; i++) {
         printValue(args[i]);
         printf(" ");
     }
     printf("\n");
+    return NIL_VAL;
+}
+
+// str(value) -> string. OP_ADD only concatenates string+string, so building
+// UI text like "Score: " + score fails at runtime without this.
+static Value strNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("str", 1);
+    Value value = args[0];
+
+    if (IS_STRING(value)) return value;
+    if (IS_NIL(value)) return OBJ_VAL(copyString("nil", 3));
+    if (IS_BOOL(value)) {
+        if (AS_BOOL(value)) return OBJ_VAL(copyString("true", 4));
+        return OBJ_VAL(copyString("false", 5));
+    }
+    if (IS_NUMBER(value)) {
+        char buf[32];
+        int len = snprintf(buf, sizeof(buf), "%g", AS_NUMBER(value));
+        return OBJ_VAL(copyString(buf, len));
+    }
+
+    return NIL_VAL; // Objects/vectors/complex: not needed yet, keep minimal.
+}
+
+// len(value) -> element count for a list, character count for a string.
+static Value lenNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("len", 1);
+    if (IS_STRING(args[0])) return NUMBER_VAL((double)AS_STRING(args[0])->length);
+    if (IS_LIST(args[0])) return NUMBER_VAL((double)AS_LIST(args[0])->count);
     return NIL_VAL;
 }
 
@@ -128,6 +174,45 @@ static Value crossNative(int argCount, Value* args) {
     return NIL_VAL;
 }
 
+static Value normalizeNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("normalize", 1);
+    if (IS_VECTOR(args[0])) {
+        return vectorNormalize(args[0]);
+    }
+    return NIL_VAL;
+}
+
+
+// ----------------------------------------------------------------------------
+// List Mutation
+// ----------------------------------------------------------------------------
+// Lists could previously only be built as a fixed-size literal and mutated
+// by subscript -- there was no way to grow or shrink one from a script.
+// appendToList()/deleteFromList() already existed as internal VM helpers
+// (used by OP_BUILD_LIST); these just expose them as callable natives.
+
+static Value pushNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("push", 2);
+    if (!IS_LIST(args[0])) return NIL_VAL;
+    appendToList(AS_LIST(args[0]), args[1]);
+    return args[0];
+}
+
+// removeAt(list, index) -> the removed value, or nil if index is out of range.
+static Value removeAtNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("removeAt", 2);
+    if (!IS_LIST(args[0])) return NIL_VAL;
+    ASSERT_NUMBER("removeAt", args[1]);
+
+    ObjList* list = AS_LIST(args[0]);
+    int index = (int)AS_NUMBER(args[1]);
+    if (!isValidListIndex(list, index)) return NIL_VAL;
+
+    Value removed = indexFromList(list, index);
+    deleteFromList(list, index);
+    return removed;
+}
+
 // ----------------------------------------------------------------------------
 // Calculus / Integration
 // ----------------------------------------------------------------------------
@@ -200,6 +285,135 @@ static Value integrateNative(int argCount, Value* args) {
 }
 
 
+// ----------------------------------------------------------------------------
+// Leaderboard (simple file-backed high score list)
+// ----------------------------------------------------------------------------
+// MeRa has no string-splitting/substring natives yet (see ReadMe.md future
+// plans), so parsing a persisted leaderboard file in-language isn't
+// practical. These two natives keep the file format and parsing entirely
+// on the C side; MeRa scripts only ever see/produce a List of [name, score]
+// pairs. File format: one "score|name" line per entry.
+
+#define LEADERBOARD_MAX_NAME 32
+#define LEADERBOARD_MAX_ENTRIES 200
+
+typedef struct {
+    char name[LEADERBOARD_MAX_NAME];
+    double score;
+} LeaderboardEntry;
+
+static int leaderboardCompare(const void* a, const void* b) {
+    double sa = ((const LeaderboardEntry*)a)->score;
+    double sb = ((const LeaderboardEntry*)b)->score;
+    if (sb > sa) return 1;
+    if (sb < sa) return -1;
+    return 0;
+}
+
+static int loadLeaderboardEntries(const char* path, LeaderboardEntry* out, int maxOut) {
+    FILE* file = fopen(path, "r");
+    if (file == NULL) return 0;
+
+    int count = 0;
+    char line[128];
+    while (count < maxOut && fgets(line, sizeof(line), file)) {
+        char* bar = strchr(line, '|');
+        if (bar == NULL) continue;
+        *bar = '\0';
+
+        char* namePart = bar + 1;
+        size_t len = strlen(namePart);
+        while (len > 0 && (namePart[len - 1] == '\n' || namePart[len - 1] == '\r')) {
+            namePart[--len] = '\0';
+        }
+
+        out[count].score = atof(line);
+        strncpy(out[count].name, namePart, LEADERBOARD_MAX_NAME - 1);
+        out[count].name[LEADERBOARD_MAX_NAME - 1] = '\0';
+        count++;
+    }
+
+    fclose(file);
+    return count;
+}
+
+static void saveLeaderboardEntries(const char* path, LeaderboardEntry* entries, int count) {
+    FILE* file = fopen(path, "w");
+    if (file == NULL) return;
+
+    for (int i = 0; i < count; i++) {
+        fprintf(file, "%.0f|%s\n", entries[i].score, entries[i].name);
+    }
+
+    fclose(file);
+}
+
+static Value leaderboardEntriesToList(LeaderboardEntry* entries, int count) {
+    ObjList* list = newList();
+    push(OBJ_VAL(list)); // GC safety while building nested lists below
+
+    for (int i = 0; i < count; i++) {
+        ObjList* pair = newList();
+        push(OBJ_VAL(pair));
+        appendToList(pair, OBJ_VAL(copyString(entries[i].name, (int)strlen(entries[i].name))));
+        appendToList(pair, NUMBER_VAL(entries[i].score));
+        pop(); // pair
+
+        appendToList(list, OBJ_VAL(pair));
+    }
+
+    pop(); // list
+    return OBJ_VAL(list);
+}
+
+// loadHighScores(path) -> List of [name, score], sorted highest first.
+// Returns an empty list if the file doesn't exist yet.
+static Value loadHighScoresNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("loadHighScores", 1);
+    if (!IS_STRING(args[0])) return NIL_VAL;
+
+    LeaderboardEntry entries[LEADERBOARD_MAX_ENTRIES];
+    int count = loadLeaderboardEntries(AS_CSTRING(args[0]), entries, LEADERBOARD_MAX_ENTRIES);
+    qsort(entries, count, sizeof(LeaderboardEntry), leaderboardCompare);
+
+    return leaderboardEntriesToList(entries, count);
+}
+
+// addHighScore(path, name, score, maxEntries) -> updated List of [name, score],
+// sorted highest first and truncated to maxEntries. Writes the file.
+static Value addHighScoreNative(int argCount, Value* args) {
+    ASSERT_ARG_COUNT("addHighScore", 4);
+    if (!IS_STRING(args[0]) || !IS_STRING(args[1])) return NIL_VAL;
+    ASSERT_NUMBER("addHighScore", args[2]);
+    ASSERT_NUMBER("addHighScore", args[3]);
+
+    LeaderboardEntry entries[LEADERBOARD_MAX_ENTRIES];
+    int count = loadLeaderboardEntries(AS_CSTRING(args[0]), entries, LEADERBOARD_MAX_ENTRIES);
+
+    if (count < LEADERBOARD_MAX_ENTRIES) {
+        strncpy(entries[count].name, AS_CSTRING(args[1]), LEADERBOARD_MAX_NAME - 1);
+        entries[count].name[LEADERBOARD_MAX_NAME - 1] = '\0';
+        // The file format uses '|' as a delimiter and newlines to separate
+        // entries -- strip anything a typed name could smuggle in.
+        for (char* p = entries[count].name; *p != '\0'; p++) {
+            if (*p == '|' || *p == '\n' || *p == '\r') *p = '_';
+        }
+        entries[count].score = AS_NUMBER(args[2]);
+        count++;
+    }
+
+    qsort(entries, count, sizeof(LeaderboardEntry), leaderboardCompare);
+
+    int maxEntries = (int)AS_NUMBER(args[3]);
+    if (maxEntries > LEADERBOARD_MAX_ENTRIES) maxEntries = LEADERBOARD_MAX_ENTRIES;
+    if (maxEntries < 0) maxEntries = 0;
+    if (count > maxEntries) count = maxEntries;
+
+    saveLeaderboardEntries(AS_CSTRING(args[0]), entries, count);
+    return leaderboardEntriesToList(entries, count);
+}
+
+
 // Registration
 
 void defineNative(const char* name, NativeFn function) {
@@ -218,13 +432,19 @@ void defineNative(const char* name, NativeFn function) {
 }
 
 void defineAllNatives() {
+    srand((unsigned int)time(NULL));
+
     defineNative("clock", clockNative);
     defineNative("print", printNative); // Override/Alternative to keyword
-    
+    defineNative("str", strNative);
+    defineNative("len", lenNative);
+    defineNative("random", randomNative);
+    defineNative("randomRange", randomRangeNative);
+
     // Math Constructors
     defineNative("lex", lexNative);
     defineNative("vec3", vec3Native);
-    
+
     // Math Ops
     defineNative("sqrt", sqrtNative);
     defineNative("sin", sinNative);
@@ -232,9 +452,16 @@ void defineAllNatives() {
     defineNative("abs", absNative);
     defineNative("dot", dotNative);
     defineNative("cross", crossNative);
-    
+    defineNative("normalize", normalizeNative);
+    defineNative("push", pushNative);
+    defineNative("removeAt", removeAtNative);
+
     // Calculus
     defineNative("integrate", integrateNative);
+
+    // Leaderboard
+    defineNative("loadHighScores", loadHighScoresNative);
+    defineNative("addHighScore", addHighScoreNative);
 
 #ifdef MERA_WITH_GRAPHICS
     // Raylib-backed window/drawing/input bindings. Only compiled in when
