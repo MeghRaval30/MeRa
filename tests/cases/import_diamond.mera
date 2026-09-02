@@ -1,0 +1,11 @@
+// Diamond import: this file imports import_lib.mera directly AND via
+// import_lib_wrapper.mera, which imports it too. The header-guard-style
+// dedup in compiler.c should mean import_lib.mera's top-level code only
+// actually runs once.
+import "../fixtures/import_lib.mera";
+import "../fixtures/import_lib_wrapper.mera";
+
+print importLibLoadCount;
+
+var p = LibPoint(10, 20);
+print p.sum();

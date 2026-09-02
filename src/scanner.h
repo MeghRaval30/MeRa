@@ -19,7 +19,7 @@ typedef enum {
 
     // Keywords
     TOKEN_AND, TOKEN_CLASS, TOKEN_ELSE, TOKEN_FALSE,
-    TOKEN_FOR, TOKEN_FUN, TOKEN_IF, TOKEN_NIL, TOKEN_OR,
+    TOKEN_FOR, TOKEN_FUN, TOKEN_IF, TOKEN_IMPORT, TOKEN_NIL, TOKEN_OR,
     TOKEN_PRINT, TOKEN_RETURN, TOKEN_SUPER, TOKEN_THIS,
     TOKEN_TRUE, TOKEN_VAR, TOKEN_WHILE,
 
@@ -38,5 +38,17 @@ void initScanner(const char* source);
 
 // Scans the next token from the source.
 Token scanToken();
+
+// Snapshot of the scanner's position, used by the compiler to splice a
+// second source buffer's tokens in (via initScanner()) and then resume
+// exactly where the first one left off. See compiler.c's import handling.
+typedef struct {
+    const char* start;
+    const char* current;
+    int line;
+} ScannerState;
+
+ScannerState captureScannerState();
+void restoreScannerState(ScannerState state);
 
 #endif // MERA_SCANNER_H

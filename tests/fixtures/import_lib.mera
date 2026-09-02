@@ -1,0 +1,22 @@
+// Library file used by tests/cases/import_basic.mera and import_diamond.mera.
+// Deliberately has its own top-level executable statement, not just
+// declarations, to check that import only runs it once even when imported
+// from multiple places (see import_diamond.mera).
+
+var importLibLoadCount = 0;
+importLibLoadCount = importLibLoadCount + 1;
+
+class LibPoint {
+    init(x, y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    sum() {
+        return this.x + this.y;
+    }
+}
+
+fun libDouble(n) {
+    return n * 2;
+}

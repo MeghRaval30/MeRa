@@ -1,0 +1,6 @@
+// Re-imports import_lib.mera to set up a diamond: import_diamond.mera
+// imports both this file and import_lib.mera directly. Import paths always
+// resolve relative to the top-level script's directory (see the note in
+// compiler.c), not relative to whichever file the `import` statement is
+// written in -- so this uses the same path import_diamond.mera itself uses.
+import "../fixtures/import_lib.mera";

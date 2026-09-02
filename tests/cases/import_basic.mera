@@ -1,0 +1,6 @@
+import "../fixtures/import_lib.mera";
+
+var p = LibPoint(3, 4);
+print p.sum();
+print libDouble(p.x);
+print importLibLoadCount;

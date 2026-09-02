@@ -4,6 +4,7 @@
 
 #include "common.h"
 #include "chunk.h"
+#include "compiler.h"
 #include "debug.h"
 #include "vm.h"
 
@@ -56,10 +57,38 @@ static char* readFile(const char* path) {
     return buffer;
 }
 
+// `import "physics.mera";` resolves relative to the script's own directory
+// rather than the process's current directory, so a game still finds its
+// library files when launched from somewhere else (a double-click, a
+// launcher .exe run from a different cwd, etc).
+static void setImportBaseDirFromScriptPath(const char* path) {
+    const char* lastSlash = strrchr(path, '/');
+    const char* lastBackslash = strrchr(path, '\\');
+    const char* separator = lastSlash;
+    if (lastBackslash != NULL && (separator == NULL || lastBackslash > separator)) {
+        separator = lastBackslash;
+    }
+
+    if (separator == NULL) {
+        setImportBaseDir(".");
+        return;
+    }
+
+    size_t dirLen = (size_t)(separator - path);
+    char* dir = (char*)malloc(dirLen + 1);
+    memcpy(dir, path, dirLen);
+    dir[dirLen] = '\0';
+    setImportBaseDir(dir);
+    // Intentionally not freed: setImportBaseDir() just stores the pointer
+    // for the remaining lifetime of the process, which ends with this run.
+}
+
 static void runFile(const char* path) {
+    setImportBaseDirFromScriptPath(path);
+
     char* source = readFile(path);
     InterpretResult result = interpret(source);
-    free(source); 
+    free(source);
 
     if (result == INTERPRET_COMPILE_ERROR) exit(65);
     if (result == INTERPRET_RUNTIME_ERROR) exit(70);

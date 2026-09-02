@@ -18,6 +18,20 @@ void initScanner(const char* source) {
     scanner.line = 1;
 }
 
+ScannerState captureScannerState() {
+    ScannerState state;
+    state.start = scanner.start;
+    state.current = scanner.current;
+    state.line = scanner.line;
+    return state;
+}
+
+void restoreScannerState(ScannerState state) {
+    scanner.start = state.start;
+    scanner.current = state.current;
+    scanner.line = state.line;
+}
+
 static bool isAlpha(char c) {
     return (c >= 'a' && c <= 'z') ||
            (c >= 'A' && c <= 'Z') ||
@@ -123,7 +137,14 @@ static TokenType identifierType() {
                 }
             }
             break;
-        case 'i': return checkKeyword(1, 1, "f", TOKEN_IF);
+        case 'i':
+            if (scanner.current - scanner.start > 1) {
+                switch (scanner.start[1]) {
+                    case 'f': return checkKeyword(2, 0, "", TOKEN_IF);
+                    case 'm': return checkKeyword(2, 4, "port", TOKEN_IMPORT);
+                }
+            }
+            break;
         case 'n': return checkKeyword(1, 2, "il", TOKEN_NIL);
         case 'o': return checkKeyword(1, 1, "r", TOKEN_OR);
         case 'p': return checkKeyword(1, 4, "rint", TOKEN_PRINT);

@@ -947,8 +947,152 @@ static void synchronize() {
     }
 }
 
+// ----------------------------------------------------------------------------
+// Imports
+// ----------------------------------------------------------------------------
+// `import "path";` is compile-time source inclusion, not a runtime module
+// system: the imported file's declarations are parsed directly into the
+// importing script's own top-level scope, as if pasted in at that point.
+// There is no separate namespace, no per-module globals table, and nothing
+// to load at runtime -- by the time the VM ever runs, everything is already
+// one program. This is a deliberate simplification: a real module system
+// (isolated namespaces, a load cache, qualified names) is a much larger,
+// riskier change to a single-pass compiler, and this solves the actual
+// problem -- not copy-pasting library code between game projects -- without
+// it. A duplicate `import` of the same resolved path is a silent no-op,
+// the same way a C header guard works, so diamond-shaped imports (A and B
+// both import C) don't redeclare C's contents twice.
+
+#define MAX_IMPORTS 64
+static char* importedPaths[MAX_IMPORTS];
+static int importedCount = 0;
+static const char* importBaseDir = NULL;
+
+void setImportBaseDir(const char* dir) {
+    importBaseDir = dir;
+}
+
+static void resetImportTracking() {
+    for (int i = 0; i < importedCount; i++) {
+        free(importedPaths[i]);
+    }
+    importedCount = 0;
+}
+
+static char* copyCString(const char* s) {
+    size_t len = strlen(s) + 1;
+    char* copy = (char*)malloc(len);
+    memcpy(copy, s, len);
+    return copy;
+}
+
+static bool alreadyImported(const char* path) {
+    for (int i = 0; i < importedCount; i++) {
+        if (strcmp(importedPaths[i], path) == 0) return true;
+    }
+    return false;
+}
+
+static void markImported(const char* path) {
+    if (importedCount >= MAX_IMPORTS) return; // Silently cap; pathological case.
+    importedPaths[importedCount++] = copyCString(path);
+}
+
+// Resolves an import's literal path against the directory of the top-level
+// script (set once via setImportBaseDir(), from main.c). REPL sessions and
+// any caller that never sets a base dir get plain CWD-relative resolution.
+static char* resolveImportPath(const char* rawPath, int rawLen) {
+    if (importBaseDir == NULL || importBaseDir[0] == '\0') {
+        char* path = (char*)malloc(rawLen + 1);
+        memcpy(path, rawPath, rawLen);
+        path[rawLen] = '\0';
+        return path;
+    }
+
+    size_t baseLen = strlen(importBaseDir);
+    char* full = (char*)malloc(baseLen + 1 + rawLen + 1);
+    memcpy(full, importBaseDir, baseLen);
+    full[baseLen] = '/';
+    memcpy(full + baseLen + 1, rawPath, rawLen);
+    full[baseLen + 1 + rawLen] = '\0';
+    return full;
+}
+
+static char* readImportSource(const char* path) {
+    FILE* file = fopen(path, "rb");
+    if (file == NULL) return NULL;
+
+    fseek(file, 0L, SEEK_END);
+    long fileSize = ftell(file);
+    rewind(file);
+
+    if (fileSize < 0) { fclose(file); return NULL; }
+
+    char* buffer = (char*)malloc((size_t)fileSize + 1);
+    size_t bytesRead = fread(buffer, sizeof(char), (size_t)fileSize, file);
+    buffer[bytesRead] = '\0';
+
+    fclose(file);
+    return buffer;
+}
+
+// Splices the imported file's declarations into the current compilation by
+// temporarily pointing the (global, singleton) scanner at its contents,
+// running the normal declaration loop against it, then restoring the
+// outer file's scanner/parser position exactly as it was. Tokens already
+// consumed from the outer source before this call keep pointing into that
+// still-live buffer, so restoring is safe.
+static void importStatement() {
+    consume(TOKEN_STRING, "Expect a file path string after 'import'.");
+    Token pathToken = parser.previous;
+    consume(TOKEN_SEMICOLON, "Expect ';' after import path.");
+
+    if (current->scopeDepth > 0) {
+        error("Can only import at the top level.");
+        return;
+    }
+
+    int rawLen = pathToken.length - 2; // strip the surrounding quotes
+    if (rawLen < 0) rawLen = 0;
+    char* fullPath = resolveImportPath(pathToken.start + 1, rawLen);
+
+    if (alreadyImported(fullPath)) {
+        free(fullPath);
+        return;
+    }
+
+    char* source = readImportSource(fullPath);
+    if (source == NULL) {
+        errorAt(&pathToken, "Could not open imported file.");
+        free(fullPath);
+        return;
+    }
+
+    markImported(fullPath);
+    free(fullPath);
+
+    ScannerState savedScanner = captureScannerState();
+    Token savedCurrent = parser.current;
+    Token savedPrevious = parser.previous;
+
+    initScanner(source);
+    advance();
+
+    while (!check(TOKEN_EOF)) {
+        declaration();
+    }
+
+    free(source);
+
+    restoreScannerState(savedScanner);
+    parser.current = savedCurrent;
+    parser.previous = savedPrevious;
+}
+
 static void declaration() {
-    if (match(TOKEN_CLASS)) {
+    if (match(TOKEN_IMPORT)) {
+        importStatement();
+    } else if (match(TOKEN_CLASS)) {
         classDeclaration();
     } else if (match(TOKEN_FUN)) {
         funDeclaration();
@@ -983,6 +1127,7 @@ static void statement() {
 
 ObjFunction* compile(const char* source) {
     initScanner(source);
+    resetImportTracking();
     Compiler compiler;
     initCompiler(&compiler, TYPE_SCRIPT);
     parser.hadError = false;
