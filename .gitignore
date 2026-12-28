@@ -5,3 +5,6 @@ build/
 # These are large (100s of MB) and environment-specific -- see ReadMe.md
 # for how to fetch your own instead of committing them.
 tools/
+
+# Interpreter built on Linux or macOS
+/mera

@@ -2,11 +2,16 @@
 # Runs every .mera file in tests/cases against the built interpreter and
 # diffs stdout+stderr against the matching file in tests/expected.
 #
-# Usage: tests/run_tests.sh [path/to/mera.exe]
+# Usage: tests/run_tests.sh [path/to/interpreter]
+# Defaults to ./mera.exe on Windows and ./mera everywhere else.
 set -uo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MERA="${1:-$DIR/../mera.exe}"
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) DEFAULT_MERA="$DIR/../mera.exe" ;;
+    *) DEFAULT_MERA="$DIR/../mera" ;;
+esac
+MERA="${1:-$DEFAULT_MERA}"
 
 if [ ! -f "$MERA" ]; then
     echo "error: interpreter not found at $MERA (build it first, or pass its path)" >&2
